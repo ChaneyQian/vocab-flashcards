@@ -1867,7 +1867,7 @@ window.STUDENT_DATA = [
   "score": 7
  },
  {
-  "name": "陈一睿",
+  "name": "Ray Chen",
   "cn": "陈一睿",
   "score": null
  },
@@ -1882,17 +1882,17 @@ window.STUDENT_DATA = [
   "score": 8
  },
  {
-  "name": "刘博钧",
+  "name": "Jim Liu",
   "cn": "刘博钧",
   "score": null
  },
  {
-  "name": "陆麒尹",
+  "name": "Seven Lu",
   "cn": "陆麒尹",
   "score": null
  },
  {
-  "name": "罗港深",
+  "name": "Shawn Luo",
   "cn": "罗港深",
   "score": null
  },
@@ -1932,12 +1932,12 @@ window.STUDENT_DATA = [
   "score": 7
  },
  {
-  "name": "俞伽姮",
+  "name": "Winnie Yu",
   "cn": "俞伽姮",
   "score": null
  },
  {
-  "name": "张涵晰",
+  "name": "Cissy Zhang",
   "cn": "张涵晰",
   "score": null
  },
@@ -1957,9 +1957,9 @@ window.STUDENT_DATA = [
   "score": 14
  },
  {
-  "name": "智艺晗",
+  "name": "Angela Zhi",
   "cn": "智艺晗",
   "score": null
  }
 ];
-window.ROSTER_VERSION = "b32f0aef79";
+window.ROSTER_VERSION = "f305c009be";
