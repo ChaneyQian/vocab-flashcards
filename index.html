@@ -111,7 +111,7 @@
       <p class="note seats-note">6 列 × 5 行，每两列为同桌。从前排往后坐满；点击两个座位可以互换。名单来自「名单设置」。</p>
 
       <div class="seat-rules admin-only" id="seatRules">
-        <h3>座位规则 <span class="note">（Admin，名字可写前缀，如 Kevin J；多个用逗号分隔）</span></h3>
+        <h3>座位规则 <span class="note">（Admin，可写中文名或英文名前缀，如 Kevin J；多个用逗号分隔）</span></h3>
         <div class="rules-grid">
           <label>坐后三排（3–5 排）<textarea id="ruleBack" rows="2"></textarea></label>
           <label>坐前两排（1–2 排）<textarea id="ruleFront" rows="2"></textarea></label>
@@ -128,7 +128,7 @@
       <div class="row">
         <label>不参与词测的分数线（≥）<input type="number" id="cutoff" min="0" step="1"></label>
         <button class="btn ghost" id="addRow">＋ 添加学生</button>
-        <button class="btn ghost" id="resetRoster">恢复成绩表默认</button>
+        <button class="btn ghost" id="resetRoster">恢复默认名单</button>
       </div>
       <table class="roster" id="roster"></table>
       <p class="note">修改只保存在本浏览器（localStorage）。没有分数的学生按 0 分计算。</p>

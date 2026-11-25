@@ -26,16 +26,21 @@
 「名单设置」底部可以导入外部名单：选择 .xlsx / .csv / .tsv 文件，或直接从 Excel 复制粘贴。
 程序只用两列：姓名列（自动选文本最多样的列）和它右侧的数字列（表头含 quiz / score / 分 / 成绩 优先，否则取数字最多的列），其余列忽略；识别不对时可在预览里手动改列或切换工作表，然后「替换」或「合并」。
 
-## 更新词表 / 成绩
+## 更新名单 / 词表 / 成绩
 
-把新的 `Vocabulary Test - <主题> - Answer.docx` 和成绩 `.xlsx`（含 `test` 工作表，第 10 列为分数）放到仓库根目录，然后：
+- **名单**：编辑仓库根目录的 `roster.csv`（列：中文名、英文名、分数；英文名和分数可留空），它优先于成绩表 `.xlsx`。
+  没有英文名的学生只显示中文名；没有分数的按 0 分计。
+- **词表**：把新的 `Vocabulary Test - <主题> - Answer.docx` 放到仓库根目录。
+
+然后运行：
 
 ```bash
 pip install python-docx openpyxl
 python scripts/build_data.py
 ```
 
-会重新生成 `data.js`。docx / xlsx 本身在 `.gitignore` 中，不会被提交。
+会重新生成 `data.js`。名单一变，`data.js` 里的名单版本号随之改变，浏览器打开时会自动换成新名单，并清空旧的座位表、锁定、本轮已抽和座位规则（座位规则恢复为默认）。
+docx / xlsx 本身在 `.gitignore` 中，不会被提交。
 
 ## 部署
 

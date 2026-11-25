@@ -2,10 +2,10 @@
   const TOPICS = window.VOCAB_DATA || [];
   const DEFAULT_ROSTER = (window.STUDENT_DATA || []).map(s => ({ name: s.name, cn: s.cn || '', score: s.score, excluded: false }));
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  // big Chinese name with the English name underneath (or just the English name)
+  // big Chinese name with the English name underneath (or just one name when there is no English name)
   function nameHTML(name) {
     const r = (state.roster || []).find(x => x.name === name), cn = r && r.cn ? r.cn : '';
-    return cn ? `<span class="big">${esc(cn)}</span><span class="small">${esc(name)}</span>` : `<span class="big">${esc(name)}</span>`;
+    return cn && cn !== name ? `<span class="big">${esc(cn)}</span><span class="small">${esc(name)}</span>` : `<span class="big">${esc(cn || name)}</span>`;
   }
   const LS_KEY = 'vocab-flash-v1';
 
@@ -22,19 +22,28 @@
     seats: [],
     seatFlip: false,
     seatRules: {
-      back: 'Kane Huang, Eleanor Li, Andrew Shen, Lawrence Zhang, Alice Wang, Freya Zheng, Jessica Zhang',
-      front: 'Aria Zheng, Angelina Ye',
+      back: 'Kane Huang, Freya Zheng, Jessica Zhang',
+      front: 'Aria Zheng',
       apart: 'Zane Xu / Kevin Jiang'
     }
   });
-  let state = defaults();
+  let state = defaults(), savedVersion = window.ROSTER_VERSION;
   try {
     const saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
-    if (saved && Array.isArray(saved.roster)) state = { ...defaults(), ...saved };
+    // a saved copy without a version predates versioning, so it always counts as stale
+    if (saved && Array.isArray(saved.roster)) { state = { ...defaults(), ...saved }; savedVersion = saved.rosterVersion || ''; }
   } catch (e) { /* ignore */ }
+  state.rosterVersion = savedVersion;
+  // the bundled roster changed since this browser last saved: adopt it and drop state tied to the old class
+  const rosterChanged = !!window.ROSTER_VERSION && savedVersion !== window.ROSTER_VERSION;
+  if (rosterChanged) {
+    const d = defaults();
+    Object.assign(state, { roster: d.roster, drawn: [], seats: [], seatLocks: [], seatRules: d.seatRules, rosterVersion: window.ROSTER_VERSION });
+  }
   // older saved rosters have no Chinese names: fill them in from the bundled data by English name
   state.roster.forEach(s => { if (!s.cn) { const d = DEFAULT_ROSTER.find(x => x.name === s.name); if (d && d.cn) s.cn = d.cn; } });
   const save = () => { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ } };
+  if (rosterChanged) save();
 
   const $ = id => document.getElementById(id);
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -234,7 +243,7 @@
       const cls = [out ? 'out' : '', drawn ? 'drawn' : '', r.s.name === lastPicked ? 'hot' : ''].join(' ');
       const why = r.s.excluded ? '手动排除' : scoreOf(r.s) >= state.cutoff ? `≥${state.cutoff}` : '';
       const sc = typeof r.s.score === 'number' ? r.s.score : '—';
-      html += `<tr class="${cls}"><td>${r.s.name}</td><td class="num">${sc}</td><td class="num">${out ? why : r.weight}</td>` +
+      html += `<tr class="${cls}"><td>${esc(r.s.cn || r.s.name)}</td><td class="num">${sc}</td><td class="num">${out ? why : r.weight}</td>` +
         `<td class="num">${out ? '' : `<span class="bar" style="width:${Math.round(r.p / maxP * 48)}px"></span>${(r.p * 100).toFixed(1)}%`}</td></tr>`;
     });
     $('probTable').innerHTML = html;
@@ -294,7 +303,7 @@
   $('cutoff').onchange = e => { state.cutoff = Number(e.target.value) || 0; save(); renderRoster(); };
   $('addRow').onclick = () => { state.roster.push({ name: '', cn: '', score: null, excluded: false }); save(); renderRoster(); };
   $('resetRoster').onclick = () => {
-    if (confirm('恢复为成绩表中的默认名单和分数？')) { state.roster = DEFAULT_ROSTER.map(s => ({ ...s })); state.cutoff = 30; state.drawn = []; save(); renderRoster(); }
+    if (confirm('恢复为默认名单和分数？')) { state.roster = DEFAULT_ROSTER.map(s => ({ ...s })); state.cutoff = 30; state.drawn = []; save(); renderRoster(); }
   };
 
   // ---------- roster import ----------
@@ -522,6 +531,8 @@
   function resolveName(token, names) {
     const t = token.toLowerCase().replace(/\s+/g, ' ');
     const exact = names.find(n => n.toLowerCase() === t); if (exact) return exact;
+    // a Chinese name typed in a rule maps to that student's key
+    const byCn = state.roster.find(s => s.cn && s.cn === token.trim() && names.includes(s.name)); if (byCn) return byCn.name;
     const hits = names.filter(n => n.toLowerCase().startsWith(t));
     return hits.length === 1 ? hits[0] : null;
   }

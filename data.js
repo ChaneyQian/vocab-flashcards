@@ -1867,9 +1867,9 @@ window.STUDENT_DATA = [
   "score": 7
  },
  {
-  "name": "Freya Fang",
-  "cn": "方林熠伽",
-  "score": 29
+  "name": "陈一睿",
+  "cn": "陈一睿",
+  "score": null
  },
  {
   "name": "Kane Huang",
@@ -1882,9 +1882,19 @@ window.STUDENT_DATA = [
   "score": 8
  },
  {
-  "name": "Eleanor Li",
-  "cn": "李星瑶",
-  "score": 38
+  "name": "刘博钧",
+  "cn": "刘博钧",
+  "score": null
+ },
+ {
+  "name": "陆麒尹",
+  "cn": "陆麒尹",
+  "score": null
+ },
+ {
+  "name": "罗港深",
+  "cn": "罗港深",
+  "score": null
  },
  {
   "name": "Joan Luo",
@@ -1892,19 +1902,9 @@ window.STUDENT_DATA = [
   "score": 6
  },
  {
-  "name": "Mona Mao",
-  "cn": "毛一涵",
-  "score": 30
- },
- {
   "name": "Jimi Mu",
   "cn": "穆彦廷",
   "score": 0
- },
- {
-  "name": "Andrew Shen",
-  "cn": "沈翀旭",
-  "score": 24
  },
  {
   "name": "Leo Shen",
@@ -1912,19 +1912,9 @@ window.STUDENT_DATA = [
   "score": null
  },
  {
-  "name": "Olivia Shu",
-  "cn": "舒意然",
-  "score": 21
- },
- {
   "name": "Tony Wang",
   "cn": "王皓宇",
   "score": 15
- },
- {
-  "name": "Alice Wang",
-  "cn": "王馨",
-  "score": 23
  },
  {
   "name": "Judy Wu",
@@ -1942,19 +1932,19 @@ window.STUDENT_DATA = [
   "score": 7
  },
  {
-  "name": "Angelina Ye",
-  "cn": "叶如意",
-  "score": 15
+  "name": "俞伽姮",
+  "cn": "俞伽姮",
+  "score": null
+ },
+ {
+  "name": "张涵晰",
+  "cn": "张涵晰",
+  "score": null
  },
  {
   "name": "Jessica Zhang",
   "cn": "张绮文",
   "score": 5
- },
- {
-  "name": "Lawrence Zhang",
-  "cn": "章若瀚",
-  "score": 31
  },
  {
   "name": "Aria Zheng",
@@ -1965,5 +1955,11 @@ window.STUDENT_DATA = [
   "name": "Freya Zheng",
   "cn": "郑诗诺",
   "score": 14
+ },
+ {
+  "name": "智艺晗",
+  "cn": "智艺晗",
+  "score": null
  }
 ];
+window.ROSTER_VERSION = "b32f0aef79";
