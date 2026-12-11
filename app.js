@@ -467,7 +467,10 @@
   // ---------- random seating: 6 columns x 5 rows, every two columns share a desk ----------
   const SEAT_COLS = 6, SEAT_ROWS = 5, SEAT_N = SEAT_COLS * SEAT_ROWS;
   let seatSel = null, seatRolling = false, dragFrom = null;
-  const seatNames = () => state.roster.map(s => s.name).filter(Boolean);
+  const rosterNames = () => state.roster.map(s => s.name).filter(Boolean);
+  // students dropped into the bin are left out of the seating chart (the roster itself is untouched)
+  const seatOut = () => (state.seatOut = (state.seatOut || []).filter(n => rosterNames().includes(n)));
+  const seatNames = () => { const out = seatOut(); return rosterNames().filter(n => !out.includes(n)); };
   const locks = () => (state.seatLocks = state.seatLocks || []);
   const isLocked = name => !!name && locks().includes(name);
   function renderSeats(tmp) {
@@ -490,8 +493,8 @@
           b.ondblclick = () => toggleLock(i);
           // drag & drop swap
           b.draggable = !tmp && !!name;
-          b.ondragstart = e => { dragFrom = i; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(i)); } catch (x) { /* ignore */ } b.classList.add('dragging'); };
-          b.ondragend = () => { dragFrom = null; box.querySelectorAll('.dragover,.dragging').forEach(x => x.classList.remove('dragover', 'dragging')); };
+          b.ondragstart = e => { dragFrom = i; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(i)); } catch (x) { /* ignore */ } b.classList.add('dragging'); $('seatBin').classList.add('armed'); };
+          b.ondragend = () => { dragFrom = null; box.querySelectorAll('.dragover,.dragging').forEach(x => x.classList.remove('dragover', 'dragging')); $('seatBin').classList.remove('armed', 'dragover'); };
           b.ondragover = e => { if (dragFrom !== null && dragFrom !== i) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; b.classList.add('dragover'); } };
           b.ondragleave = () => b.classList.remove('dragover');
           b.ondrop = e => { e.preventDefault(); if (dragFrom !== null && dragFrom !== i) swapSeats(dragFrom, i); dragFrom = null; };
@@ -501,10 +504,51 @@
       }
       box.appendChild(row);
     }
-    const n = seatNames().length, placed = (state.seats || []).filter(Boolean).length, lk = locks().length;
-    $('seatInfo').textContent = placed ? `已安排 ${placed} 人 / 名单 ${n} 人` + (lk ? `，锁定 ${lk} 人` : '') + (n > SEAT_N ? `（超过 ${SEAT_N} 个座位，多出的未安排）` : '')
-      : `名单 ${n} 人，点击「随机排座」开始`;
+    const n = seatNames().length, placed = (state.seats || []).filter(Boolean).length, lk = locks().length, out = seatOut().length;
+    const outTxt = out ? `，移出 ${out} 人` : '';
+    $('seatInfo').textContent = placed ? `已安排 ${placed} 人 / 参与排座 ${n} 人` + (lk ? `，锁定 ${lk} 人` : '') + outTxt + (n > SEAT_N ? `（超过 ${SEAT_N} 个座位，多出的未安排）` : '')
+      : `参与排座 ${n} 人${outTxt}，点击「随机排座」开始`;
+    renderSeatOut();
   }
+  // removed students, shown beside the bin; click one to put them back
+  function renderSeatOut() {
+    const box = $('seatOut'), out = seatOut(); box.innerHTML = '';
+    if (!out.length) { box.textContent = '移出的学生不参与排座，名单和抽人不受影响。'; return; }
+    const label = document.createElement('span'); label.textContent = '已移出（点击恢复）：'; box.appendChild(label);
+    out.forEach(name => {
+      const r = state.roster.find(x => x.name === name), b = document.createElement('button');
+      b.className = 'chip-out'; b.title = '恢复到座位表';
+      b.innerHTML = esc(r && r.cn ? r.cn : name) + (r && r.cn && r.cn !== name ? ` <small>${esc(name)}</small>` : '') + ' ↩';
+      b.onclick = () => restoreSeat(name);
+      box.appendChild(b);
+    });
+  }
+  function removeFromSeats(i) {
+    if (seatRolling) return;
+    const s = (state.seats || []).slice(); while (s.length < SEAT_N) s.push(null);
+    const name = s[i]; if (!name) return;
+    s[i] = null; state.seats = s;
+    state.seatLocks = locks().filter(n => n !== name);
+    if (!seatOut().includes(name)) state.seatOut.push(name);
+    seatSel = null; seatWarn = ruleViolations(s, resolveRules()); save(); renderSeats();
+  }
+  function restoreSeat(name) {
+    state.seatOut = seatOut().filter(n => n !== name);
+    // back into the first empty seat when a chart exists; otherwise the next shuffle seats them
+    const s = (state.seats || []).slice();
+    if (s.some(Boolean) && !s.includes(name)) {
+      while (s.length < SEAT_N) s.push(null);
+      const k = s.indexOf(null); if (k >= 0) s[k] = name;
+      state.seats = s; seatWarn = ruleViolations(s, resolveRules());
+    }
+    save(); renderSeats();
+  }
+  (() => {
+    const bin = $('seatBin');
+    bin.ondragover = e => { if (dragFrom !== null) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; bin.classList.add('dragover'); } };
+    bin.ondragleave = () => bin.classList.remove('dragover');
+    bin.ondrop = e => { e.preventDefault(); const i = dragFrom; dragFrom = null; bin.classList.remove('dragover', 'armed'); if (i !== null && admin) removeFromSeats(i); };
+  })();
   function swapSeats(a, b) {
     const s = (state.seats || []).slice(); while (s.length < SEAT_N) s.push(null);
     [s[a], s[b]] = [s[b], s[a]]; state.seats = s; seatSel = null; seatWarn = ruleViolations(s, resolveRules()); save(); renderSeats();
@@ -537,7 +581,8 @@
     return hits.length === 1 ? hits[0] : null;
   }
   function resolveRules() {
-    const names = seatNames(), r = state.seatRules || {}, bad = [];
+    // resolve against the whole roster so a rule naming a removed student is not reported as unknown
+    const names = rosterNames(), r = state.seatRules || {}, bad = [];
     const list = s => splitNames(s).map(tok => { const n = resolveName(tok, names); if (!n) bad.push(tok); return n; }).filter(Boolean);
     const back = list(r.back), front = list(r.front);
     const apart = String(r.apart || '').split(/\n/).map(line => {
