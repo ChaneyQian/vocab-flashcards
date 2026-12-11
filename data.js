@@ -1958,12 +1958,6 @@ window.STUDENT_DATA = [
   "score": null
  },
  {
-  "name": "Jessica Zhang",
-  "cn": "张绮文",
-  "gender": "F",
-  "score": 5
- },
- {
   "name": "Aria Zheng",
   "cn": "郑冰妍",
   "gender": "F",
@@ -1982,4 +1976,4 @@ window.STUDENT_DATA = [
   "score": null
  }
 ];
-window.ROSTER_VERSION = "276ff0cbf9";
+window.ROSTER_VERSION = "ef16741092";

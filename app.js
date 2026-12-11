@@ -1,7 +1,14 @@
 (() => {
   const TOPICS = window.VOCAB_DATA || [];
-  // gender: 'M' | 'F' | '' (unknown). special: a per-browser flag used by the seating rules, never part of the published data
-  const DEFAULT_ROSTER = (window.STUDENT_DATA || []).map(s => ({ name: s.name, cn: s.cn || '', gender: s.gender || '', special: false, score: s.score, excluded: false }));
+  // tag groups used by the seating rules: a student holds at most one tag per group, stored under the group's key
+  const TAG_GROUPS = [
+    { key: 'gender', tags: [['M', '男'], ['F', '女']], rule: '男女互斥' },
+    { key: 'focus', tags: [['sleep', '睡觉'], ['listen', '听课']], rule: '睡觉的互不相邻，并尽量和听课的同桌' },
+    { key: 'pos', tags: [['front', '前两排'], ['back', '后两排']], rule: '按标签坐前排 / 后排' }
+  ];
+  // height presets. The 睡觉 / 听课 tags are set per browser only and are never part of the published data
+  const DEFAULT_POS = { 'Kane Huang': 'back', 'Freya Zheng': 'back', 'Aria Zheng': 'front' };
+  const DEFAULT_ROSTER = (window.STUDENT_DATA || []).map(s => ({ name: s.name, cn: s.cn || '', gender: s.gender || '', focus: '', pos: DEFAULT_POS[s.name] || '', score: s.score, excluded: false }));
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // big Chinese name with the English name underneath (or just one name when there is no English name)
   function nameHTML(name) {
@@ -22,11 +29,7 @@
     log: [],
     seats: [],
     seatFlip: false,
-    seatRules: {
-      back: 'Kane Huang, Freya Zheng, Jessica Zhang',
-      front: 'Aria Zheng',
-      apart: 'Zane Xu / Kevin Jiang'
-    }
+    seatRules: { apart: 'Zane Xu / Kevin Jiang', posOn: true, genderOn: false, focusOn: false }
   });
   let state = defaults(), savedVersion = window.ROSTER_VERSION;
   try {
@@ -35,14 +38,38 @@
     if (saved && Array.isArray(saved.roster)) { state = { ...defaults(), ...saved }; savedVersion = saved.rosterVersion || ''; }
   } catch (e) { /* ignore */ }
   state.rosterVersion = savedVersion;
-  // the bundled roster changed since this browser last saved: adopt it and drop state tied to the old class
+  // earlier versions kept a "special" flag and typed name lists for the front / back rows: turn both into tags
+  (() => {
+    const r = state.seatRules = state.seatRules || {};
+    const find = tok => {
+      const t = tok.trim().toLowerCase(); if (!t) return null;
+      const hit = state.roster.find(s => s.name && (s.name.toLowerCase() === t || s.cn === tok.trim())); if (hit) return hit;
+      const pre = state.roster.filter(s => s.name && s.name.toLowerCase().startsWith(t));
+      return pre.length === 1 ? pre[0] : null;
+    };
+    ['front', 'back'].forEach(k => {
+      if (typeof r[k] !== 'string') return;
+      r[k].split(/[,，;；\n]/).forEach(tok => { const s = find(tok); if (s && !s.pos) s.pos = k; });
+      delete r[k];
+    });
+    if ('specialOn' in r) { r.focusOn = !!r.specialOn; delete r.specialOn; }
+    state.roster.forEach(s => { if (s.special && !s.focus) s.focus = 'sleep'; delete s.special; s.focus = s.focus || ''; s.pos = s.pos || ''; s.gender = s.gender || ''; });
+  })();
+  // the bundled roster changed since this browser last saved: adopt it, keeping what still applies
   const rosterChanged = !!window.ROSTER_VERSION && savedVersion !== window.ROSTER_VERSION;
   if (rosterChanged) {
     const d = defaults(), old = {};
     (state.roster || []).forEach(s => { old[s.name] = s; });
-    // keep what was entered in this browser for students who are still in the class
-    d.roster.forEach(s => { const o = old[s.name]; if (o) { s.special = !!o.special; if (!s.gender && o.gender) s.gender = o.gender; } });
-    Object.assign(state, { roster: d.roster, drawn: [], seats: [], seatLocks: [], seatOut: [], seatRules: d.seatRules, rosterVersion: window.ROSTER_VERSION });
+    // tags set in this browser stay with the students who are still in the class
+    d.roster.forEach(s => { const o = old[s.name]; if (o) { s.focus = o.focus; if (o.pos) s.pos = o.pos; if (!s.gender && o.gender) s.gender = o.gender; } });
+    // the seating chart survives too: leavers free their seat, newcomers take the first empty ones
+    const names = d.roster.map(s => s.name), keep = n => names.includes(n);
+    const seats = (state.seats || []).map(n => (n && keep(n) ? n : null));
+    if (seats.some(Boolean)) names.filter(n => !old[n]).forEach(n => { const k = seats.indexOf(null); if (k >= 0) seats[k] = n; });
+    Object.assign(state, {
+      roster: d.roster, seats, drawn: (state.drawn || []).filter(keep), seatLocks: (state.seatLocks || []).filter(keep), seatOut: (state.seatOut || []).filter(keep),
+      seatRules: { ...d.seatRules, ...state.seatRules }, rosterVersion: window.ROSTER_VERSION
+    });
   }
   // older saved rosters have no Chinese names: fill them in from the bundled data by English name
   state.roster.forEach(s => { if (!s.cn) { const d = DEFAULT_ROSTER.find(x => x.name === s.name); if (d && d.cn) s.cn = d.cn; } });
@@ -281,15 +308,13 @@
   // ---------- roster settings ----------
   function renderRoster() {
     const t = $('roster');
-    let html = '<tr><th>#</th><th>英文名</th><th>中文名</th><th>性别</th><th title="用于座位规则「特殊学生互斥」，只保存在本浏览器">特殊</th><th>分数</th><th>手动排除</th><th>状态</th><th></th></tr>';
+    let html = '<tr><th>#</th><th>英文名</th><th>中文名</th><th>分数</th><th>手动排除</th><th>状态</th><th></th></tr>';
     state.roster.forEach((s, i) => {
       const out = s.excluded || scoreOf(s) >= state.cutoff;
       const status = s.excluded ? '手动排除' : scoreOf(s) >= state.cutoff ? `≥${state.cutoff}，不参与` : (typeof s.score !== 'number' ? '无分数，按 0' : '参与');
       html += `<tr class="${out ? 'out' : ''}"><td>${i + 1}</td>` +
         `<td><input type="text" data-i="${i}" data-k="name" value="${esc(s.name)}"></td>` +
         `<td><input type="text" data-i="${i}" data-k="cn" value="${esc(s.cn || '')}" style="width:90px"></td>` +
-        `<td><select data-i="${i}" data-k="gender"><option value=""${!s.gender ? ' selected' : ''}>—</option><option value="M"${s.gender === 'M' ? ' selected' : ''}>男</option><option value="F"${s.gender === 'F' ? ' selected' : ''}>女</option></select></td>` +
-        `<td><input type="checkbox" data-i="${i}" data-k="special" ${s.special ? 'checked' : ''}></td>` +
         `<td><input type="number" data-i="${i}" data-k="score" value="${typeof s.score === 'number' ? s.score : ''}" style="width:80px"></td>` +
         `<td><input type="checkbox" data-i="${i}" data-k="excluded" ${s.excluded ? 'checked' : ''}></td>` +
         `<td class="status">${status}</td><td><button class="del" data-del="${i}" title="删除">✕</button></td></tr>`;
@@ -300,8 +325,6 @@
       const s = state.roster[+inp.dataset.i], k = inp.dataset.k;
       if (k === 'name') s.name = inp.value.trim();
       else if (k === 'cn') s.cn = inp.value.trim();
-      else if (k === 'gender') s.gender = inp.value;
-      else if (k === 'special') s.special = inp.checked;
       else if (k === 'score') s.score = inp.value === '' ? null : Number(inp.value);
       else s.excluded = inp.checked;
       save(); renderRoster();
@@ -309,7 +332,7 @@
     t.querySelectorAll('.del').forEach(b => b.onclick = () => { state.roster.splice(+b.dataset.del, 1); save(); renderRoster(); });
   }
   $('cutoff').onchange = e => { state.cutoff = Number(e.target.value) || 0; save(); renderRoster(); };
-  $('addRow').onclick = () => { state.roster.push({ name: '', cn: '', gender: '', special: false, score: null, excluded: false }); save(); renderRoster(); };
+  $('addRow').onclick = () => { state.roster.push({ name: '', cn: '', gender: '', focus: '', pos: '', score: null, excluded: false }); save(); renderRoster(); };
   $('resetRoster').onclick = () => {
     if (confirm('恢复为默认名单和分数？')) { state.roster = DEFAULT_ROSTER.map(s => ({ ...s })); state.cutoff = 30; state.drawn = []; save(); renderRoster(); }
   };
@@ -400,7 +423,7 @@
       name: String(r[cols.name]).replace(/​|‌/g, '').trim(),
       cn: cols.cn >= 0 && isText(r[cols.cn]) ? String(r[cols.cn]).trim() : '',
       gender: gcol >= 0 ? toGender(r[gcol]) : '',
-      special: false,
+      focus: '', pos: '',
       score: isNum(r[cols.score]) ? Number(r[cols.score]) : null
     }));
     const noScore = imported.filter(s => s.score === null).length;
@@ -529,7 +552,7 @@
     const outTxt = out ? `，移出 ${out} 人` : '';
     $('seatInfo').textContent = placed ? `已安排 ${placed} 人 / 参与排座 ${n} 人` + (lk ? `，锁定 ${lk} 人` : '') + outTxt + (n > SEAT_N ? `（超过 ${SEAT_N} 个座位，多出的未安排）` : '')
       : `参与排座 ${n} 人${outTxt}，点击「随机排座」开始`;
-    renderSeatOut(); renderRuleToggles();
+    renderSeatOut(); renderTags();
   }
   // removed students, shown beside the bin; click one to put them back
   function renderSeatOut() {
@@ -589,9 +612,8 @@
   }
   const randomSeating = () => { const s = shuffle(seatNames()).slice(0, SEAT_N); while (s.length < SEAT_N) s.push(null); return s; };
 
-  // --- seating rules: back rows / front rows / keep apart ---
+  // --- seating rules: tag groups (boys/girls, sleeping/listening, front/back rows) and pairs to keep apart ---
   const rowOf = i => Math.floor(i / SEAT_COLS);
-  const splitNames = s => String(s || '').split(/[,，;；\n]/).map(x => x.trim()).filter(Boolean);
   // resolve a typed token ("Kevin J") to one roster name by case-insensitive prefix; null if none/ambiguous
   function resolveName(token, names) {
     const t = token.toLowerCase().replace(/\s+/g, ' ');
@@ -601,11 +623,12 @@
     const hits = names.filter(n => n.toLowerCase().startsWith(t));
     return hits.length === 1 ? hits[0] : null;
   }
+  const ruleOn = k => { const r = state.seatRules || {}; return k === 'pos' ? r.posOn !== false : !!r[k + 'On']; };
+  // "back two rows" are the last two rows actually in use, so a small class is not sent to empty rows at the back
+  const backFrom = () => Math.max(0, Math.min(SEAT_ROWS, Math.max(2, Math.ceil(seatNames().length / SEAT_COLS))) - 2);
   function resolveRules() {
     // resolve against the whole roster so a rule naming a removed student is not reported as unknown
     const names = rosterNames(), r = state.seatRules || {}, bad = [];
-    const list = s => splitNames(s).map(tok => { const n = resolveName(tok, names); if (!n) bad.push(tok); return n; }).filter(Boolean);
-    const back = list(r.back), front = list(r.front);
     const apart = String(r.apart || '').split(/\n/).map(line => {
       const pair = line.split(/[\/、,，;；]/).map(x => x.trim()).filter(Boolean);
       if (pair.length < 2) return null;
@@ -613,10 +636,11 @@
       if (!a) bad.push(pair[0]); if (!b) bad.push(pair[1]);
       return a && b && a !== b ? [a, b] : null;
     }).filter(Boolean);
-    // optional rules, each switched on by its checkbox
-    const special = new Set(r.specialOn ? state.roster.filter(s => s.special && s.name).map(s => s.name) : []);
-    const gender = {}; if (r.genderOn) state.roster.forEach(s => { if (s.name && s.gender) gender[s.name] = s.gender; });
-    return { back, front, apart, bad, special, gender };
+    // tag rules, each switched on by its checkbox; a student with no tag in a group is not bound by that group
+    const tagged = (k, v) => (ruleOn(k) ? state.roster.filter(s => s.name && s[k] === v).map(s => s.name) : []);
+    const gender = {}; if (ruleOn('gender')) state.roster.forEach(s => { if (s.name && s.gender) gender[s.name] = s.gender; });
+    const sleep = new Set(tagged('focus', 'sleep')), listen = new Set(tagged('focus', 'listen'));
+    return { back: tagged('pos', 'back'), front: tagged('pos', 'front'), backFrom: backFrom(), apart, bad, gender, sleep, listen };
   }
   // neighbours that count as "next to": the desk mate, and the seat directly behind (the aisle separates desks)
   const NEIGHBOURS = [];
@@ -625,12 +649,12 @@
     if (i + SEAT_COLS < SEAT_N) NEIGHBOURS.push([i, i + SEAT_COLS]);
   }
   const clash = (a, b, rules) => !!a && !!b &&
-    ((rules.special.has(a) && rules.special.has(b)) || (rules.gender[a] && rules.gender[b] && rules.gender[a] !== rules.gender[b]));
+    ((rules.sleep.has(a) && rules.sleep.has(b)) || (rules.gender[a] && rules.gender[b] && rules.gender[a] !== rules.gender[b]));
   // seat indices that break a rule for the given arrangement
   function ruleViolations(seats, rules) {
     const pos = {}; seats.forEach((n, i) => { if (n) pos[n] = i; });
     const v = new Set();
-    rules.back.forEach(n => { if (n in pos && rowOf(pos[n]) < 2) v.add(pos[n]); });
+    rules.back.forEach(n => { if (n in pos && rowOf(pos[n]) < rules.backFrom) v.add(pos[n]); });
     rules.front.forEach(n => { if (n in pos && rowOf(pos[n]) > 1) v.add(pos[n]); });
     rules.apart.forEach(([a, b]) => { if (a in pos && b in pos && rowOf(pos[a]) === rowOf(pos[b])) { v.add(pos[a]); v.add(pos[b]); } });
     NEIGHBOURS.forEach(([a, b]) => { if (clash(seats[a], seats[b], rules)) { v.add(a); v.add(b); } });
@@ -643,11 +667,16 @@
       const n = seats[i]; if (!n) continue;
       const r = rowOf(i); row[n] = r;
       soft += r * 0.1 + (i % SEAT_COLS) * 0.004;
-      if (r < 2 && backSet.has(n)) hard++;
+      if (r < rules.backFrom && backSet.has(n)) hard++;
       if (r > 1 && frontSet.has(n)) hard++;
     }
     for (const [a, b] of rules.apart) if (a in row && b in row && row[a] === row[b]) hard++;
     for (const [a, b] of NEIGHBOURS) if (clash(seats[a], seats[b], rules)) hard++;
+    // a preference, not a rule: a sleeper is better off sharing a desk with someone tagged as listening
+    if (rules.sleep.size && rules.listen.size) for (let i = 0; i < SEAT_N; i += 2) {
+      const a = seats[i], b = seats[i + 1];
+      if ((rules.sleep.has(a) && !rules.listen.has(b)) || (rules.sleep.has(b) && !rules.listen.has(a))) soft += 0.3;
+    }
     return { hard, total: hard * 10 + soft };
   }
   // simulated annealing over seat swaps (empty seats included, locked seats never move)
@@ -690,7 +719,7 @@
         const i = opts.length ? opts[0] : shuffle([...free])[0];
         seats[i] = name; free.delete(i); placed.add(name);
       };
-      shuffle(rules.back.filter(x => names.includes(x))).forEach(x => put(x, used.filter(i => rowOf(i) >= 2)));
+      shuffle(rules.back.filter(x => names.includes(x))).forEach(x => put(x, used.filter(i => rowOf(i) >= rules.backFrom)));
       shuffle(rules.front.filter(x => names.includes(x) && !placed.has(x))).forEach(x => put(x, used.filter(i => rowOf(i) <= 1)));
       const rest = shuffle(names.filter(x => !placed.has(x))), slots = shuffle([...free]);
       rest.forEach((x, k) => seats[slots[k]] = x);
@@ -698,8 +727,8 @@
       if (!best || v.size < best.v.size) best = { seats, v };
       if (!v.size) break;
     }
-    // neighbour rules (special students, boys/girls) rarely fall out of random dealing: search for them
-    if (best.v.size) {
+    // neighbour rules rarely fall out of random dealing, and the desk-mate preference never does: search for them
+    if (best.v.size || (rules.sleep.size && rules.listen.size)) {
       const seats = annealSeating(best.seats, rules, fixed);
       best = { seats, v: ruleViolations(seats, rules) };
     }
@@ -725,28 +754,41 @@
     };
     tick();
   };
-  ['ruleBack', 'ruleFront', 'ruleApart'].forEach(id => {
-    const key = id.slice(4).toLowerCase();
-    $(id).value = (state.seatRules || {})[key] || '';
-    $(id).onchange = () => { state.seatRules = { ...(state.seatRules || {}), [key]: $(id).value }; save(); const r = resolveRules(); $('ruleInfo').textContent = r.bad.length ? `没找到：${r.bad.join('、')}` : '规则已保存'; };
-  });
-  // optional rules: checkboxes plus a live count of who they apply to
-  function renderRuleToggles() {
-    const r = state.seatRules || {}, inChart = state.roster.filter(s => s.name && !seatOut().includes(s.name));
-    $('ruleSpecialOn').checked = !!r.specialOn; $('ruleGenderOn').checked = !!r.genderOn;
-    const sp = inChart.filter(s => s.special).length;
-    $('ruleSpecialCount').textContent = `（已标记 ${sp} 人${sp < 2 ? '，至少标 2 人才有效果' : ''}）`;
-    const m = inChart.filter(s => s.gender === 'M').length, f = inChart.filter(s => s.gender === 'F').length, u = inChart.length - m - f;
-    $('ruleGenderCount').textContent = `（男 ${m} / 女 ${f}${u ? ` / 未填 ${u}，未填的不受限制` : ''}）`;
+  // after a rule or tag change: show at once whether the chart on screen still passes
+  function recheckSeats() {
+    const rules = resolveRules();
+    seatWarn = (state.seats || []).some(Boolean) ? ruleViolations(state.seats, rules) : new Set();
+    renderSeats();
+    $('ruleInfo').textContent = rules.bad.length ? `规则里没找到：${rules.bad.join('、')}`
+      : seatWarn.size ? `当前座位有 ${seatWarn.size} 个不满足规则（红框），重新排座可解决` : '已保存';
   }
-  [['ruleSpecialOn', 'specialOn'], ['ruleGenderOn', 'genderOn']].forEach(([id, key]) => {
-    $(id).onchange = () => {
-      state.seatRules = { ...(state.seatRules || {}), [key]: $(id).checked }; save();
-      // show at once whether the chart on screen still passes
-      if ((state.seats || []).some(Boolean)) { seatWarn = ruleViolations(state.seats, resolveRules()); renderSeats(); }
-      $('ruleInfo').textContent = seatWarn.size ? `当前座位有 ${seatWarn.size} 个不满足规则（红框），重新排座可解决` : '规则已保存';
-    };
-  });
+  $('ruleApart').value = (state.seatRules || {}).apart || '';
+  $('ruleApart').onchange = () => { state.seatRules = { ...(state.seatRules || {}), apart: $('ruleApart').value }; save(); recheckSeats(); };
+  // tag panel: one switch per group, and one row of tags per student
+  function renderTags() {
+    const out = seatOut(), list = state.roster.filter(s => s.name), inChart = list.filter(s => !out.includes(s.name));
+    $('tagRules').innerHTML = TAG_GROUPS.map(g => {
+      const counts = g.tags.map(([v, l]) => `${l} ${inChart.filter(s => s[g.key] === v).length}`);
+      const none = inChart.filter(s => !g.tags.some(([v]) => v === s[g.key])).length;
+      if (none) counts.push(`未贴 ${none}`);
+      const extra = g.key === 'pos' ? `（后两排 = 有人坐的最后两排，现在从第 ${backFrom() + 1} 排起）` : '';
+      return `<label class="chk"><input type="checkbox" data-rule="${g.key}"${ruleOn(g.key) ? ' checked' : ''}> <b>${g.tags.map(t => t[1]).join(' / ')}</b>${g.rule}${extra}<small>${counts.join(' · ')}</small></label>`;
+    }).join('');
+    $('tagList').innerHTML = list.map(s =>
+      `<div class="tag-row${out.includes(s.name) ? ' out' : ''}"><span class="who">${esc(s.cn || s.name)}${s.cn && s.cn !== s.name ? `<small>${esc(s.name)}</small>` : ''}</span>` +
+      TAG_GROUPS.map(g => '<span class="tag-set">' + g.tags.map(([v, l]) =>
+        `<button class="tag${s[g.key] === v ? ' on' : ''}" data-name="${esc(s.name)}" data-k="${g.key}" data-v="${v}">${l}</button>`).join('') + '</span>').join('') + '</div>').join('');
+  }
+  $('tagRules').onchange = e => {
+    const k = e.target.dataset.rule; if (!k) return;
+    state.seatRules = { ...(state.seatRules || {}), [k + 'On']: e.target.checked }; save(); recheckSeats();
+  };
+  // click a tag to set it, click it again to clear it
+  $('tagList').onclick = e => {
+    const b = e.target.closest('.tag'); if (!b) return;
+    const s = state.roster.find(x => x.name === b.dataset.name); if (!s) return;
+    s[b.dataset.k] = s[b.dataset.k] === b.dataset.v ? '' : b.dataset.v; save(); recheckSeats();
+  };
   $('seatFlip').onclick = () => { state.seatFlip = !state.seatFlip; save(); renderSeats(); };
   $('seatClear').onclick = () => { if (confirm('清空当前座位表（包括锁定）？')) { state.seats = []; state.seatLocks = []; seatSel = null; seatWarn = new Set(); save(); renderSeats(); } };
   $('seatCopy').onclick = () => {
