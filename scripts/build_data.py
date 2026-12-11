@@ -3,7 +3,7 @@
 Usage:  python scripts/build_data.py
 
 Roster source, first match wins:
-  1. roster.csv  - columns 中文名, 英文名, 分数 (English name and score may be blank)
+  1. roster.csv  - columns 中文名, 英文名, 性别, 分数 (English name, gender and score may be blank)
   2. the *.xlsx score sheet (`test` sheet: col 2 Chinese name, col 3 English name, col 10 score)
 English name, Chinese name and quiz score are exported (no student IDs).
 ROSTER_VERSION changes whenever the roster changes, so browsers drop their saved copy.
@@ -43,8 +43,11 @@ if os.path.exists("roster.csv"):
             en = (row.get("英文名") or "").replace("‌", "").strip()
             if not (cn or en):
                 continue
+            # optional 性别 column: 男 / 女 (or M / F); anything else is left blank
+            sex = (row.get("性别") or "").strip().upper()
+            gender = "M" if sex in ("男", "M") else "F" if sex in ("女", "F") else ""
             # students without an English name are keyed by their Chinese name
-            students.append({"name": en or cn, "cn": cn, "score": to_score((row.get("分数") or "").strip())})
+            students.append({"name": en or cn, "cn": cn, "gender": gender, "score": to_score((row.get("分数") or "").strip())})
     print(f"{len(students)} students (roster.csv)")
 elif xlsx:
     wb = openpyxl.load_workbook(xlsx[0])

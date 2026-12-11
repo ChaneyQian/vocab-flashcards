@@ -124,6 +124,12 @@
           <label>坐前两排（1–2 排）<textarea id="ruleFront" rows="2"></textarea></label>
           <label>必须分开（不同排、不同桌；每行一对，用 / 分隔）<textarea id="ruleApart" rows="2"></textarea></label>
         </div>
+        <div class="rules-special">
+          <span class="rules-special-title">特殊规则（勾选后执行）</span>
+          <label class="chk"><input type="checkbox" id="ruleSpecialOn"> 特殊学生互斥 <small id="ruleSpecialCount"></small></label>
+          <label class="chk"><input type="checkbox" id="ruleGenderOn"> 男女互斥 <small id="ruleGenderCount"></small></label>
+          <span class="note">互斥 = 不同桌，且不坐正前 / 正后。过道隔开的不算相邻。「特殊」和性别在「名单设置」里标记。</span>
+        </div>
         <p class="note" id="ruleInfo"></p>
       </div>
     </div>

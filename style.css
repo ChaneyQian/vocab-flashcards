@@ -149,6 +149,12 @@ body.admin .seat-bin-row.admin-only{display:flex !important}
 .rules-grid label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
 .rules-grid textarea{font:inherit;font-size:14px;color:var(--ink);padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--paper);resize:vertical}
 @media (max-width:820px){.rules-grid{grid-template-columns:1fr}}
+.rules-special{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-top:14px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.rules-special-title{font-weight:600;font-size:14px}
+.rules-special .chk{font-size:14px;color:var(--ink);cursor:pointer}
+.rules-special .chk small{color:var(--muted);font-size:12px;margin-left:2px}
+.rules-special .note{margin:0;flex-basis:100%}
+.roster select{font:inherit;padding:5px 6px;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
 
 /* settings */
 .settings{max-width:820px;margin:0 auto}

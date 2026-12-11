@@ -1864,102 +1864,122 @@ window.STUDENT_DATA = [
  {
   "name": "Kevin Chen",
   "cn": "陈沐恩",
+  "gender": "M",
   "score": 7
  },
  {
   "name": "Ray Chen",
   "cn": "陈一睿",
+  "gender": "",
   "score": null
  },
  {
   "name": "Kane Huang",
   "cn": "黄凯博",
+  "gender": "M",
   "score": 22
  },
  {
   "name": "Kevin Jiang",
   "cn": "姜佶乐",
+  "gender": "M",
   "score": 8
  },
  {
   "name": "Jim Liu",
   "cn": "刘博钧",
+  "gender": "",
   "score": null
  },
  {
   "name": "Seven Lu",
   "cn": "陆麒尹",
+  "gender": "",
   "score": null
  },
  {
   "name": "Shawn Luo",
   "cn": "罗港深",
+  "gender": "",
   "score": null
  },
  {
   "name": "Joan Luo",
   "cn": "骆钰涵",
+  "gender": "F",
   "score": 6
  },
  {
   "name": "Jimi Mu",
   "cn": "穆彦廷",
+  "gender": "M",
   "score": 0
  },
  {
   "name": "Leo Shen",
   "cn": "沈俊梁",
+  "gender": "M",
   "score": null
  },
  {
   "name": "Tony Wang",
   "cn": "王皓宇",
+  "gender": "M",
   "score": 15
  },
  {
   "name": "Judy Wu",
   "cn": "吴雨墨",
+  "gender": "F",
   "score": 11
  },
  {
   "name": "Zane Xu",
   "cn": "徐正",
+  "gender": "M",
   "score": 3
  },
  {
   "name": "April Yang",
   "cn": "杨妍彤",
+  "gender": "F",
   "score": 7
  },
  {
   "name": "Winnie Yu",
   "cn": "俞伽姮",
+  "gender": "",
   "score": null
  },
  {
   "name": "Cissy Zhang",
   "cn": "张涵晰",
+  "gender": "",
   "score": null
  },
  {
   "name": "Jessica Zhang",
   "cn": "张绮文",
+  "gender": "F",
   "score": 5
  },
  {
   "name": "Aria Zheng",
   "cn": "郑冰妍",
+  "gender": "F",
   "score": 25
  },
  {
   "name": "Freya Zheng",
   "cn": "郑诗诺",
+  "gender": "F",
   "score": 14
  },
  {
   "name": "Angela Zhi",
   "cn": "智艺晗",
+  "gender": "",
   "score": null
  }
 ];
-window.ROSTER_VERSION = "f305c009be";
+window.ROSTER_VERSION = "276ff0cbf9";
